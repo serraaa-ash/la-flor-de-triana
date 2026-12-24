@@ -303,6 +303,8 @@ const lineas=(x,t,w)=>{const o=[];let l='';for(const p of t.split(' ')){const n=
 const ANCHA=1.12;
 const rotulo=(x,t,px,py,s,al='center')=>{x.save();x.translate(px,py);x.scale(ANCHA,1);px=py=0;x.font=`800 ${s}px Bodoni`;x.textAlign=al;x.textBaseline='alphabetic';x.lineJoin='round';const d=s*.035;x.fillStyle=x.strokeStyle='#ee7420';x.lineWidth=s*.02;x.fillText(t,px+d,py+d);x.strokeText(t,px+d,py+d);x.strokeStyle='#f7faf7';x.lineWidth=s*.035;x.strokeText(t,px,py);const p=x.createPattern(cobalto,'repeat');x.fillStyle=p;x.fillText(t,px,py);x.restore()};
 const parrafo=(x,t,px,py,s,w,alto,al='center')=>{x.font=`700 ${s}px Alegreya`;x.textAlign=al;x.textBaseline='middle';x.fillStyle='#1a2657';const L=lineas(x,t,w);L.forEach((l,i)=>x.fillText(l,px,py+i*alto));return L.length};
+/* corre el renglón lo justo para que el número de la calle no caiga en una junta */
+const libre=(x,t,px,s)=>{x.font=`700 ${s}px Alegreya`;const fin=px+x.measureText(t).width/2,ini=fin-x.measureText(t.slice(-1)).width,j=Math.round((ini+fin)/2/tw)*tw;return j<ini-4||j>fin+4?px:j+5-ini<fin-j+5?px+j+5-ini:px-(fin-j+5)};
 const encaja=(im,cx,cy,w,h)=>{const k=Math.min(w/im.width,h/im.height);return[cx-im.width*k/2,cy-im.height*k/2,im.width*k,im.height*k]};
 const anchoDe=(x,t,s)=>{x.font=`800 ${s}px Bodoni`;return x.measureText(t).width*ANCHA};
 
@@ -320,7 +322,7 @@ const pinta=()=>{
     x.drawImage(im,...j);const lx=x0+hueco/2,rx=x1-hueco/2,by=cy-s*.12;
     rotulo(x,'LA',lx,by,s);rotulo(x,'FLOR',lx,by+s*.92,s);rotulo(x,'DE',rx,by,s);rotulo(x,'TRIANA',rx,by+s*.92,s);
     x.font='700 100px Alegreya';const f=Math.min(clamp(s*.23,22,36),hueco*.95/(x.measureText('Floristería de los hermanos Luque').width/100)),py=(Math.ceil((by+s*1.02)/th)+.5)*th;
-    parrafo(x,'Floristería de los hermanos Luque',lx,Math.min(py,y1-th*.5),f,hueco,f*1.2);parrafo(x,'Calle Peñaflor, 5',rx,Math.min(py,y1-th*.5),f,hueco*.98,f*1.2);
+    parrafo(x,'Floristería de los hermanos Luque',lx,Math.min(py,y1-th*.5),f,hueco,f*1.2);parrafo(x,'Calle Peñaflor, 5',libre(x,'Calle Peñaflor, 5',rx,f),Math.min(py,y1-th*.5),f,hueco*.98,f*1.2);
    }else{
     const lado=n%2?-1:1,ancho=n===4?.56:.47,ix=lado>0?x0+w*ancho/2:x1-w*ancho/2,j=encaja(im,ix,cy,w*ancho*.96,h*.95);x.drawImage(im,...j);
     const tx=lado>0?x0+w*(ancho+1)/2:x0+w*(1-ancho)/2,hu=w*(1-ancho)*.9,s=Math.min(hu/(anchoDe(x,tt.t,100)/100),h*.36),f=clamp(W*.0195,23,38),al=th/3>f*1.02?th/3:th/2;
@@ -332,7 +334,7 @@ const pinta=()=>{
    const f=clamp(W*.05,17,34),al=th/2>f*1.0?th/2:th;
    if(n===1){
     const s=Math.min(w*.98/(anchoDe(x,'DE TRIANA',100)/100),h*.17);rotulo(x,'LA FLOR',cx,y0+s*1.02,s);rotulo(x,'DE TRIANA',cx,y0+s*1.96,s);
-    const L=2,py=(Math.ceil((y0+s*2.12)/al)+.5)*al;parrafo(x,'Floristería de los hermanos Luque',cx,py,f,w,al);parrafo(x,'Calle Peñaflor, 5',cx,py+al,f,w,al);
+    const L=2,py=(Math.ceil((y0+s*2.12)/al)+.5)*al;parrafo(x,'Floristería de los hermanos Luque',cx,py,f,w,al);parrafo(x,'Calle Peñaflor, 5',libre(x,'Calle Peñaflor, 5',cx,f),py+al,f,w,al);
     const a=py+L*al-al*.3;x.drawImage(im,...encaja(im,cx,(a+y1)/2,w*.99,y1-a-4));
    }else{
     const nl=(x.font=`700 ${f}px Alegreya`,lineas(x,tt.p,w*.94).length),s=Math.min(w*.9/(anchoDe(x,tt.t,100)/100),h*.17),kp=Math.floor((y1-nl*al)/al+.01),yp=(kp+.5)*al,yt=yp-al*.62-s*.16;
