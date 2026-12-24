@@ -221,12 +221,13 @@ section{scroll-margin-top:0}section:focus{outline:0}
 const oficiales={ // BOJA + fiestas locales de Sevilla. Añadir aquí cada año nuevo.
  2027:{'01-01':'Año Nuevo','01-06':'Reyes','03-01':'el Día de Andalucía','03-25':'Jueves Santo','03-26':'Viernes Santo','04-14':'la Feria','05-01':'el Día del Trabajo','05-27':'Corpus','08-16':'la Asunción','10-12':'la Fiesta Nacional','11-01':'Todos los Santos','12-06':'el Día de la Constitución','12-08':'la Inmaculada','12-25':'Navidad'}};
 const visperas={'12-24':'Nochebuena','12-31':'Nochevieja'}; // no son festivos, pero se puede cerrar antes
+const dudas=['2026-12-26']; // días sueltos en los que puede que no abran (Google los marca cerrados)
 const clave=d=>d.toISOString().slice(5,10),utc=(y,m,d)=>new Date(Date.UTC(y,m,d));
-/* años sin lista oficial: fijos, Semana Santa y paso de domingo a lunes; faltan los locales */
+/* años sin lista oficial: fijos, Semana Santa, miércoles de Feria (17 días tras el Domingo de Resurrección), Corpus (60 días) y paso de domingo a lunes */
 const calculados=y=>{
  const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b>>2)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=(a+11*h+22*l)/451|0,n=h+l-7*m+114;
  const p=(n/31|0)-1,dia=n%31+1,o={};
- [[0,1,'Año Nuevo'],[0,6,'Reyes'],[1,28,'el Día de Andalucía'],[p,dia-3,'Jueves Santo'],[p,dia-2,'Viernes Santo'],[4,1,'el Día del Trabajo'],[7,15,'la Asunción'],[9,12,'la Fiesta Nacional'],[10,1,'Todos los Santos'],[11,6,'el Día de la Constitución'],[11,8,'la Inmaculada'],[11,25,'Navidad']].forEach(([mm,dd,t])=>{const d=utc(y,mm,dd);if(!d.getUTCDay())d.setUTCDate(d.getUTCDate()+1);o[clave(d)]=t});
+ [[0,1,'Año Nuevo'],[0,6,'Reyes'],[1,28,'el Día de Andalucía'],[p,dia-3,'Jueves Santo'],[p,dia-2,'Viernes Santo'],[p,dia+17,'la Feria'],[p,dia+60,'Corpus'],[4,1,'el Día del Trabajo'],[7,15,'la Asunción'],[9,12,'la Fiesta Nacional'],[10,1,'Todos los Santos'],[11,6,'el Día de la Constitución'],[11,8,'la Inmaculada'],[11,25,'Navidad']].forEach(([mm,dd,t])=>{const d=utc(y,mm,dd);if(!d.getUTCDay())d.setUTCDate(d.getUTCDate()+1);o[clave(d)]=t});
  return o};
 const SEMANA=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],mayus=t=>t[0].toUpperCase()+t.slice(1);
 const lista=document.getElementById('horario'),filas=[...lista.querySelectorAll('[data-d]')],festivos=lista.querySelector('.fest'),cartel=document.getElementById('cartel');
@@ -234,21 +235,21 @@ const fila=d=>filas.find(f=>f.dataset.d.includes(d));
 const tramos=d=>[...fila(d).querySelectorAll('dd')].flatMap(x=>{const m=x.textContent.match(/(\d+):(\d+) a (\d+):(\d+)/);return m?[[m[1]*60+ +m[2],m[3]*60+ +m[4]]]:[]});
 const hora=m=>`${m/60|0}:${String(m%60).padStart(2,'0')}`;
 /* nombre del día si es festivo o víspera; los domingos ya están cerrados */
-const especial=f=>{if(!tramos(f.getUTCDay()).length)return;const a=f.getUTCFullYear(),k=clave(f);const n=(oficiales[a]||calculados(a))[k];return n?{n,fiesta:1}:visperas[k]&&{n:visperas[k]}};
+const especial=f=>{if(!tramos(f.getUTCDay()).length)return;const a=f.getUTCFullYear(),k=clave(f);const n=(oficiales[a]||calculados(a))[k];return n?{n,fiesta:1}:visperas[k]?{n:visperas[k]}:dudas.includes(a+'-'+k)?{n:'',duda:1}:undefined};
 let antes='';
 const pinta=()=>{
  const p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Madrid',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date()).forEach(x=>p[x.type]=+x.value);
  const ahora=p.hour*60+p.minute,dia=i=>utc(p.year,p.month-1,p.day+i),hoy=dia(0),e=especial(hoy),T=tramos(hoy.getUTCDay());
  /* cartel */
  let c,t,s;const abierto=T.find(([a,b])=>ahora>=a&&ahora<b);
- if(e&&ahora<T[T.length-1][1]){c='ojo';t=e.fiesta?'Festivo':e.n;s=e.fiesta?`Hoy es ${e.n}. Llama antes de venir.`:'Puede que cerremos antes. Llama antes de venir.'}
+ if(e&&ahora<T[T.length-1][1]){c='ojo';t=e.fiesta?'Festivo':e.n||'Fiestas';s=e.fiesta?`Hoy es ${e.n}. Llama antes de venir.`:e.duda?'Puede que hoy estemos cerrados. Llama antes de venir.':'Puede que cerremos antes. Llama antes de venir.'}
  else if(abierto){c='si';t='Abierto';s=`Cerramos a las ${hora(abierto[1])}`}
  else{c='no';t='Cerrado';
   for(let i=0;i<15;i++){const f=dia(i),q=tramos(f.getUTCDay()).find(([a])=>i||a>ahora);if(!q)continue;
    const cual=i===0?'hoy':i===1?'mañana':`el ${SEMANA[f.getUTCDay()]}`,x=especial(f);
-   s=x?`${mayus(cual)} es ${x.n}. Llama antes de venir.`:`Abrimos ${cual} a las ${hora(q[0])}`;break}}
+   s=x?`${mayus(cual)} ${x.duda?'puede que estemos cerrados':'es '+x.n}. Llama antes de venir.`:`Abrimos ${cual} a las ${hora(q[0])}`;break}}
  /* festivos de los próximos 7 días, con su fecha */
- const prox=[];for(let i=0;i<7;i++){const f=dia(i),x=especial(f);if(x)prox.push([`${mayus(SEMANA[f.getUTCDay()])} ${f.getUTCDate()}, ${x.n.replace(/^(el|la) /,'')}`,i])}
+ const prox=[];for(let i=0;i<7;i++){const f=dia(i),x=especial(f);if(x)prox.push([`${mayus(SEMANA[f.getUTCDay()])} ${f.getUTCDate()}${x.n&&', '+x.n.replace(/^(el|la) /,'')}`,i])}
  const estado=[c,t,s,hoy.getUTCDay(),...prox].join();if(estado===antes)return;antes=estado;
  cartel.className='cartel '+c;cartel.querySelector('b').textContent=t;cartel.querySelector('span').textContent=s;cartel.hidden=false;
  lista.querySelectorAll('.extra').forEach(x=>x.remove());festivos.hidden=prox.length>0;
